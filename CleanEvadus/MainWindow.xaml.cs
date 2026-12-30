@@ -26,7 +26,7 @@ namespace CleanEvadus;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "2.1.0";
+    private const string CurrentAppVersion = "2.1.1";
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_LAYERED = 0x00080000;
@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _licenseHeartbeatTimer;
     private readonly DispatcherTimer _notesSaveTimer;
     private readonly DispatcherTimer _clipboardTimer;
+    private readonly DispatcherTimer _topmostGuardTimer;
     private readonly List<string> _clipboardHistory = new();
     private string _lastClipboardText = string.Empty;
     private string _dismissedAnnouncement = string.Empty;
@@ -144,6 +145,17 @@ public partial class MainWindow : Window
         _clipboardTimer.Tick += (_, _) => CaptureClipboardHistory();
         _clipboardTimer.Start();
 
+        // Keep RAVEX above other normal topmost windows while visible & pinned
+        _topmostGuardTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _topmostGuardTimer.Tick += (_, _) =>
+        {
+            if (!_isHidden && _settings.AlwaysOnTop)
+            {
+                EnsureTopmost(activate: false);
+            }
+        };
+        _topmostGuardTimer.Start();
+
         InitSystemTrayIcon();
         ShowAnnouncementIfAny(_licenseInfo.Announcement);
         UpdatePinButtonUi();
@@ -221,6 +233,7 @@ public partial class MainWindow : Window
         _licenseHeartbeatTimer.Stop();
         _notesSaveTimer.Stop();
         _clipboardTimer.Stop();
+        _topmostGuardTimer.Stop();
         if (_trayIcon != null) { _trayIcon.Visible = false; _trayIcon.Dispose(); _trayIcon = null; }
         _settings.Width = Width;
         _settings.Height = Height;
@@ -721,13 +734,34 @@ public partial class MainWindow : Window
         Hide();
     }
 
+    private void EnsureTopmost(bool activate)
+    {
+        if (!_settings.AlwaysOnTop) return;
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        uint flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | (activate ? 0 : SWP_NOACTIVATE);
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+    }
+
     private void ShowCompletely()
     {
         if (!_isHidden) return;
         _isHidden = false;
-        Show();
-        Activate();
-        Focus();
+
+        if (_settings.NoFocusOnShow)
+        {
+            ShowActivated = false;
+            Show();
+            EnsureTopmost(activate: false);
+            ShowActivated = true;
+        }
+        else
+        {
+            Show();
+            EnsureTopmost(activate: true);
+            Activate();
+            Focus();
+        }
     }
 
     private void ToggleClickThrough()
@@ -1123,6 +1157,7 @@ public partial class MainWindow : Window
         }
 
         AddToggle("Hide on focus loss", _settings.MinimizeOnFocusLoss, v => _settings.MinimizeOnFocusLoss = v);
+        AddToggle("Show without stealing focus (no blur)", _settings.NoFocusOnShow, v => _settings.NoFocusOnShow = v);
         AddToggle("Auto-clear screenshots on exit", _settings.ClearScreenshotsOnClose, v => _settings.ClearScreenshotsOnClose = v);
         AddToggle("Launch RAVEX with Windows", _settings.AutoStartWithWindows, v => { _settings.AutoStartWithWindows = v; SetAutoStart(v); });
         AddToggle("Enable DevTools (restart tab)", _settings.EnableDevTools, v => _settings.EnableDevTools = v);

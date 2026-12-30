@@ -39,6 +39,7 @@ public class AppSettings
     public double? Top { get; set; }
     public bool MinimizeOnFocusLoss { get; set; } = false;
     public bool AlwaysOnTop { get; set; } = true;
+    public bool NoFocusOnShow { get; set; } = false;
     public bool AutoStartWithWindows { get; set; } = false;
     public bool ClearScreenshotsOnClose { get; set; } = true;
     public bool EnableDevTools { get; set; } = false;
