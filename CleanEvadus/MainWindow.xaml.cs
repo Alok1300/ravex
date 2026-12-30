@@ -26,7 +26,7 @@ namespace CleanEvadus;
 
 public partial class MainWindow : Window
 {
-    private const string CurrentAppVersion = "2.0.0";
+    private const string CurrentAppVersion = "2.1.0";
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_LAYERED = 0x00080000;
@@ -53,6 +53,11 @@ public partial class MainWindow : Window
     private LicenseVerifyResult _licenseInfo;
     private readonly DispatcherTimer _licenseHeartbeatTimer;
     private readonly DispatcherTimer _notesSaveTimer;
+    private readonly DispatcherTimer _clipboardTimer;
+    private readonly List<string> _clipboardHistory = new();
+    private string _lastClipboardText = string.Empty;
+    private string _dismissedAnnouncement = string.Empty;
+    private NotifyIcon? _trayIcon;
 
     private readonly string _userDataFolder;
     private readonly string _settingsFilePath;
@@ -134,6 +139,13 @@ public partial class MainWindow : Window
         _licenseHeartbeatTimer.Tick += async (_, _) => await RunLicenseHeartbeatAsync();
         _licenseHeartbeatTimer.Start();
 
+        // Clipboard history watcher (keeps last 15 unique snippets)
+        _clipboardTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+        _clipboardTimer.Tick += (_, _) => CaptureClipboardHistory();
+        _clipboardTimer.Start();
+
+        InitSystemTrayIcon();
+        ShowAnnouncementIfAny(_licenseInfo.Announcement);
         UpdatePinButtonUi();
     }
 
@@ -208,6 +220,8 @@ public partial class MainWindow : Window
     {
         _licenseHeartbeatTimer.Stop();
         _notesSaveTimer.Stop();
+        _clipboardTimer.Stop();
+        if (_trayIcon != null) { _trayIcon.Visible = false; _trayIcon.Dispose(); _trayIcon = null; }
         _settings.Width = Width;
         _settings.Height = Height;
         _settings.Left = Left;
@@ -232,7 +246,12 @@ public partial class MainWindow : Window
     private async Task RunLicenseHeartbeatAsync()
     {
         var check = await _licenseManager.VerifyAsync(_activeCode);
-        if (check.Ok) { _licenseInfo = check; return; }
+        if (check.Ok)
+        {
+            _licenseInfo = check;
+            ShowAnnouncementIfAny(check.Announcement);
+            return;
+        }
         if (check.Reason is "revoked" or "expired" or "device_mismatch" or "ip_mismatch" or "invalid_code")
         {
             _licenseHeartbeatTimer.Stop();
@@ -267,6 +286,107 @@ public partial class MainWindow : Window
             }
         }
         catch { }
+    }
+
+    private void ShowAnnouncementIfAny(string? msg)
+    {
+        string text = (msg ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            AnnouncementBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (text == _dismissedAnnouncement) return;
+        AnnouncementText.Text = $"📢 {text}";
+        AnnouncementBar.Visibility = Visibility.Visible;
+    }
+
+    private void DismissAnnouncement_Click(object sender, RoutedEventArgs e)
+    {
+        _dismissedAnnouncement = _licenseInfo.Announcement?.Trim() ?? string.Empty;
+        AnnouncementBar.Visibility = Visibility.Collapsed;
+    }
+
+    private void InitSystemTrayIcon()
+    {
+        try
+        {
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("Show / Hide RAVEX", null, (_, _) => Dispatcher.Invoke(() => { if (_isHidden) ShowCompletely(); else HideCompletely(); }));
+            menu.Items.Add("Region Snip", null, (_, _) => Dispatcher.Invoke(CaptureRegionSnip));
+            menu.Items.Add("Panic (Hide + Wipe)", null, (_, _) => Dispatcher.Invoke(TriggerPanic));
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Exit RAVEX", null, (_, _) => Dispatcher.Invoke(() => System.Windows.Application.Current.Shutdown()));
+
+            _trayIcon = new NotifyIcon
+            {
+                Icon = SystemIcons.Application,
+                Text = "RAVEX v2.1",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+            _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(() => { if (_isHidden) ShowCompletely(); else HideCompletely(); });
+        }
+        catch { }
+    }
+
+    private void CaptureClipboardHistory()
+    {
+        try
+        {
+            if (!System.Windows.Clipboard.ContainsText()) return;
+            string txt = System.Windows.Clipboard.GetText();
+            if (string.IsNullOrWhiteSpace(txt) || txt == _lastClipboardText) return;
+            _lastClipboardText = txt;
+            _clipboardHistory.Remove(txt);
+            _clipboardHistory.Insert(0, txt);
+            if (_clipboardHistory.Count > 15) _clipboardHistory.RemoveAt(_clipboardHistory.Count - 1);
+        }
+        catch { }
+    }
+
+    private void QuickPrompt_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string prefix) return;
+        string clip = string.Empty;
+        try { if (System.Windows.Clipboard.ContainsText()) clip = System.Windows.Clipboard.GetText().Trim(); } catch { }
+        BroadcastInput.Text = string.IsNullOrEmpty(clip) ? prefix : $"{prefix}\n{clip}";
+        BroadcastInput.Focus();
+        BroadcastInput.CaretIndex = BroadcastInput.Text.Length;
+    }
+
+    private void OpenClipsDrawer_Click(object sender, RoutedEventArgs e)
+    {
+        var stack = new StackPanel();
+        if (_clipboardHistory.Count == 0)
+        {
+            stack.Children.Add(new TextBlock { Text = "No copied text yet. Copy anything on your PC and it appears here automatically.", Foreground = (System.Windows.Media.Brush)FindResource("Theme.TextMuted"), TextWrapping = TextWrapping.Wrap, FontSize = 12 });
+        }
+        else
+        {
+            foreach (var item in _clipboardHistory.ToList())
+            {
+                string preview = item.Length > 120 ? item[..120].Replace('\n', ' ') + "…" : item.Replace('\n', ' ');
+                var card = new Border { Background = (System.Windows.Media.Brush)FindResource("Theme.SurfaceAlt"), BorderBrush = (System.Windows.Media.Brush)FindResource("Theme.Border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 6) };
+                var col = new StackPanel();
+                col.Children.Add(new TextBlock { Text = preview, Foreground = (System.Windows.Media.Brush)FindResource("Theme.TextPrimary"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+                var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
+                var copyBtn = new System.Windows.Controls.Button { Content = "Copy", Style = (Style)FindResource("ToolBtn"), Margin = new Thickness(0, 0, 4, 0) };
+                var typeBtn = new System.Windows.Controls.Button { Content = "Auto-Type", Style = (Style)FindResource("ToolBtn"), Margin = new Thickness(0, 0, 4, 0) };
+                var askBtn = new System.Windows.Controls.Button { Content = "Ask All", Style = (Style)FindResource("ToolBtn"), Margin = new Thickness(0) };
+                copyBtn.Click += (_, _) => { try { System.Windows.Clipboard.SetText(item); FlashStatus("Copied!"); } catch { } };
+                typeBtn.Click += (_, _) => { CloseDrawer(); FlashStatus("Typing in 1s…"); Task.Delay(1000).ContinueWith(_ => AutoTyper.TypeTextAsync(item, _settings.AutoTypeSpeed, t => Dispatcher.Invoke(() => FlashStatus(t ? "Typing… (Esc stops)" : "")), pct => Dispatcher.Invoke(() => StatusChip.Text = $"Typing… {pct}% (Esc)"))); };
+                askBtn.Click += (_, _) => { CloseDrawer(); BroadcastBar.Visibility = Visibility.Visible; BroadcastInput.Text = item; BroadcastInput.Focus(); };
+                actions.Children.Add(copyBtn); actions.Children.Add(typeBtn); actions.Children.Add(askBtn);
+                col.Children.Add(actions);
+                card.Child = col;
+                stack.Children.Add(card);
+            }
+            var clearBtn = new System.Windows.Controls.Button { Content = "Clear History", Style = (Style)FindResource("ToolBtn"), HorizontalAlignment = System.Windows.HorizontalAlignment.Right, Margin = new Thickness(0, 4, 0, 0) };
+            clearBtn.Click += (_, _) => { _clipboardHistory.Clear(); OpenClipsDrawer_Click(sender, e); };
+            stack.Children.Add(clearBtn);
+        }
+        ShowDrawer("CLIPBOARD HISTORY (LAST 15)", stack);
     }
 
     private async void FlashStatus(string text, int durationMs = 3000)
@@ -557,7 +677,8 @@ public partial class MainWindow : Window
                     {
                         string text = System.Windows.Clipboard.GetText();
                         AutoTyper.TypeTextAsync(text, _settings.AutoTypeSpeed,
-                            typing => Dispatcher.Invoke(() => FlashStatus(typing ? "Typing… (Esc stops)" : "")));
+                            typing => Dispatcher.Invoke(() => FlashStatus(typing ? "Typing… (Esc stops)" : "")),
+                            pct => Dispatcher.Invoke(() => StatusChip.Text = $"Typing… {pct}% (Esc)"));
                     }
                 }
                 catch { }

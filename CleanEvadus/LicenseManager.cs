@@ -20,6 +20,7 @@ public sealed class LicenseVerifyResult
     public bool LockIp { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
     public string CurrentIp { get; set; } = string.Empty;
+    public string Announcement { get; set; } = string.Empty;
 }
 
 public sealed class LicenseManager
@@ -129,6 +130,8 @@ public sealed class LicenseManager
                 BoundIp = root.TryGetProperty("bound_ip", out var bipProp) && bipProp.ValueKind == JsonValueKind.String
                     ? bipProp.GetString() ?? "" : "",
                 LockIp = root.TryGetProperty("lock_ip", out var lipProp) && lipProp.ValueKind == JsonValueKind.True,
+                Announcement = root.TryGetProperty("announcement", out var annProp) && annProp.ValueKind == JsonValueKind.String
+                    ? annProp.GetString() ?? "" : "",
                 CurrentIp = publicIp ?? "Server-detected"
             };
 

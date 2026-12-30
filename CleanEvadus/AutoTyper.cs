@@ -61,7 +61,7 @@ internal static class AutoTyper
         try { _cts?.Cancel(); } catch { }
     }
 
-    public static void TypeTextAsync(string text, string speedMode = "Normal", Action<bool>? onStatus = null)
+    public static void TypeTextAsync(string text, string speedMode = "Normal", Action<bool>? onStatus = null, Action<int>? onProgress = null)
     {
         if (string.IsNullOrEmpty(text)) return;
         if (Interlocked.CompareExchange(ref _isTyping, 1, 0) != 0) return;
@@ -77,6 +77,7 @@ internal static class AutoTyper
             {
                 await Task.Delay(180, token);
                 int size = Marshal.SizeOf<INPUT>();
+                int lastPct = -1;
 
                 for (int i = 0; i < text.Length; i++)
                 {
@@ -87,6 +88,13 @@ internal static class AutoTyper
                     if (c == '\n') SendVirtualKey(VK_RETURN, size);
                     else if (c == '\t') SendVirtualKey(VK_TAB, size);
                     else SendUnicodeChar(c, size);
+
+                    int pct = (int)Math.Round(((i + 1) * 100.0) / text.Length);
+                    if (pct != lastPct && (pct % 5 == 0 || pct == 100))
+                    {
+                        lastPct = pct;
+                        onProgress?.Invoke(pct);
+                    }
 
                     int delay = speedMode switch
                     {

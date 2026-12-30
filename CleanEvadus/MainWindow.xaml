@@ -140,6 +140,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
@@ -156,6 +157,7 @@
                         <TextBlock x:Name="StatusChip" Text="" Foreground="{DynamicResource Theme.Accent}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <Button x:Name="SplitBtn" Content="Split" Style="{StaticResource ToolBtn}" Click="SplitBtn_Click" ToolTip="Toggle Side-by-Side AI View"/>
                         <Button x:Name="BroadcastBtn" Content="Ask All" Style="{StaticResource ToolBtn}" Click="BroadcastBtn_Click" ToolTip="Send one prompt to ChatGPT, Claude &amp; Gemini"/>
+                        <Button x:Name="ClipsBtn" Content="Clips" Style="{StaticResource ToolBtn}" Click="OpenClipsDrawer_Click" ToolTip="Clipboard history"/>
                         <Button x:Name="SnipBtn" Content="Snip" Style="{StaticResource ToolBtn}" Click="SnipBtn_Click" ToolTip="Drag-select region screenshot"/>
                         <Button x:Name="ShotBtn" Content="Tray" Style="{StaticResource ToolBtn}" Click="ToggleTray_Click" ToolTip="Screenshot tray"/>
                         <Button x:Name="PinBtn" Content="Pin" Style="{StaticResource ToolBtn}" Click="PinBtn_Click" ToolTip="Toggle Always-on-Top"/>
@@ -196,30 +198,53 @@
                 </DockPanel>
             </Border>
 
-            <!-- ROW 1: Collapsible Broadcast Bar (Ask all 3 AIs at once!) -->
-            <Border x:Name="BroadcastBar"
+            <!-- ROW 1: Live Admin Announcement Banner -->
+            <Border x:Name="AnnouncementBar"
                     Grid.Row="1"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource Theme.AccentSoft}"
+                    BorderBrush="{DynamicResource Theme.Accent}"
+                    BorderThickness="0,0,0,1"
+                    Padding="10,4">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="✕" Width="20" Height="20" FontSize="11" Style="{StaticResource GhostBtn}" Click="DismissAnnouncement_Click"/>
+                    <TextBlock x:Name="AnnouncementText" Foreground="{DynamicResource Theme.Accent}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+
+            <!-- ROW 2: Collapsible Broadcast Bar + Quick Prompt Chips -->
+            <Border x:Name="BroadcastBar"
+                    Grid.Row="2"
                     Visibility="Collapsed"
                     Background="{DynamicResource Theme.SurfaceAlt}"
                     BorderBrush="{DynamicResource Theme.Border}"
                     BorderThickness="0,0,0,1"
                     Padding="8,6">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Send to All 3" Style="{StaticResource AccentBtn}" Margin="6,0,0,0" Click="BroadcastSend_Click"/>
-                    <TextBox x:Name="BroadcastInput"
-                             Background="{DynamicResource Theme.Input}"
-                             Foreground="{DynamicResource Theme.TextPrimary}"
-                             CaretBrush="{DynamicResource Theme.Accent}"
-                             BorderBrush="{DynamicResource Theme.Border}"
-                             BorderThickness="1"
-                             Padding="10,5"
-                             FontSize="12.5"
-                             KeyDown="BroadcastInput_KeyDown"/>
-                </DockPanel>
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Send to All 3" Style="{StaticResource AccentBtn}" Margin="6,0,0,0" Click="BroadcastSend_Click"/>
+                        <TextBox x:Name="BroadcastInput"
+                                 Background="{DynamicResource Theme.Input}"
+                                 Foreground="{DynamicResource Theme.TextPrimary}"
+                                 CaretBrush="{DynamicResource Theme.Accent}"
+                                 BorderBrush="{DynamicResource Theme.Border}"
+                                 BorderThickness="1"
+                                 Padding="10,5"
+                                 FontSize="12.5"
+                                 KeyDown="BroadcastInput_KeyDown"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                        <TextBlock Text="Quick:" Foreground="{DynamicResource Theme.TextMuted}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <Button Content="Explain simply" Tag="Explain this simply with an example: " Style="{StaticResource ToolBtn}" Padding="7,2" FontSize="10.5" Click="QuickPrompt_Click"/>
+                        <Button Content="Fix bug" Tag="Find and fix the bug in this code: " Style="{StaticResource ToolBtn}" Padding="7,2" FontSize="10.5" Click="QuickPrompt_Click"/>
+                        <Button Content="Summarize" Tag="Summarize this in 5 bullet points: " Style="{StaticResource ToolBtn}" Padding="7,2" FontSize="10.5" Click="QuickPrompt_Click"/>
+                        <Button Content="Short answer" Tag="Give a concise, direct answer: " Style="{StaticResource ToolBtn}" Padding="7,2" FontSize="10.5" Click="QuickPrompt_Click"/>
+                    </StackPanel>
+                </StackPanel>
             </Border>
 
-            <!-- ROW 2: Main Content Area + Screenshot Tray + Responsive In-Window Drawers -->
-            <Grid Grid.Row="2">
+            <!-- ROW 3: Main Content Area + Screenshot Tray + Responsive In-Window Drawers -->
+            <Grid Grid.Row="3">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
