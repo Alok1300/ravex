@@ -3,212 +3,395 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RAVEX — Admin Panel</title>
+  <title>RAVEX — Admin Console v2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Toast Container -->
   <div id="toast-container"></div>
 
-  <!-- Auth Screen -->
+  <!-- In-App Dark Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="confirm-title">Confirm Action</h3>
+      <p id="confirm-message" class="muted"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn btn-secondary btn-sm" type="button">Cancel</button>
+        <button id="confirm-ok" class="btn btn-danger btn-sm" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Screen (Sign In Only) -->
   <main id="auth-view" class="auth-wrapper">
     <div class="auth-card">
       <div class="brand-badge">RAVEX</div>
       <h1>Admin Console</h1>
-      <p class="subtitle">Manage access codes, authorize devices, and enforce single-device / IP locks via Supabase.</p>
+      <p class="subtitle">Manage access codes, live devices, IP bans/unbans, and global controls via Supabase.</p>
 
       <form id="auth-form">
         <label for="auth-email">Admin Email</label>
         <input id="auth-email" type="email" required placeholder="admin@example.com" autocomplete="email" />
-
         <label for="auth-password">Password</label>
         <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" autocomplete="current-password" />
-
         <p id="auth-error" class="error-text"></p>
         <button id="auth-submit" type="submit" class="btn btn-primary full-width">Sign In</button>
       </form>
     </div>
   </main>
 
-  <!-- Unauthorized Screen (logged in, not in admin_users) -->
+  <!-- Unauthorized Screen -->
   <main id="unauthorized-view" class="auth-wrapper hidden">
     <div class="auth-card">
-      <div class="brand-badge warn">ACCESS PENDING</div>
-      <h1>Not Authorized Yet</h1>
-      <p class="subtitle">You are signed in as <strong id="unauth-email"></strong>, but this account is not yet in <code>public.admin_users</code>.</p>
-      <div class="setup-hint">
-        Run this SQL in your Supabase project to authorize this account:
-        <code id="unauth-sql"></code>
-      </div>
-      <div class="row-actions" style="margin-top: 16px;">
-        <button id="retry-admin-check" class="btn btn-primary" type="button">Re-check Access</button>
+      <div class="brand-badge warn">NOT AUTHORIZED</div>
+      <h1>Access Denied</h1>
+      <p class="subtitle">Signed in as <strong id="unauth-email"></strong>, which is not in <code>public.admin_users</code>.</p>
+      <div class="row-actions" style="margin-top:16px;">
+        <button id="retry-admin-check" class="btn btn-primary" type="button">Re-check</button>
         <button id="unauth-logout" class="btn btn-secondary" type="button">Sign Out</button>
       </div>
     </div>
   </main>
 
-  <!-- Main Dashboard -->
-  <div id="dashboard-view" class="hidden">
-    <header class="topbar">
-      <div class="topbar-left">
+  <!-- Dashboard Shell (Sidebar + Content) -->
+  <div id="dashboard-view" class="app-shell hidden">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
         <span class="brand-dot"></span>
         <div>
           <div class="topbar-title">RAVEX</div>
-          <div class="topbar-sub">ADMIN CONSOLE · rscpmfypbwcjvzxylivi</div>
+          <div class="topbar-sub">ADMIN v2.0</div>
         </div>
       </div>
-      <div class="topbar-right">
-        <span id="admin-email-badge" class="pill"></span>
-        <button id="refresh-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
-        <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Sign Out</button>
-      </div>
-    </header>
 
-    <main class="container">
-      <!-- KPI Cards -->
-      <section class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Total Codes</div>
-          <div id="stat-total" class="stat-value">0</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-section="overview">Overview</button>
+        <button class="nav-item" data-section="codes">Access Codes <span id="nav-count-codes" class="nav-badge">0</span></button>
+        <button class="nav-item" data-section="online">Online Now <span id="nav-count-online" class="nav-badge live">0</span></button>
+        <button class="nav-item" data-section="ips">IP Security <span id="nav-count-bans" class="nav-badge warn">0</span></button>
+        <button class="nav-item" data-section="logs">Security Logs</button>
+        <button class="nav-item" data-section="settings">Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="admin-email-badge" class="admin-pill"></div>
+        <div class="row-actions" style="margin-top:8px;">
+          <button id="refresh-btn" class="btn btn-secondary btn-sm" style="flex:1;" type="button">Refresh</button>
+          <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Out</button>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Active</div>
-          <div id="stat-active" class="stat-value green">0</div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main-area">
+      <!-- Top Status Strip -->
+      <header class="main-header">
+        <h2 id="page-title">Overview</h2>
+        <div class="header-controls">
+          <span id="maintenance-indicator" class="badge badge-red hidden">MAINTENANCE ON</span>
+          <label class="toggle-inline">
+            <input id="auto-refresh-toggle" type="checkbox" checked />
+            <span>Live Auto-Refresh (20s)</span>
+          </label>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Bound Devices</div>
-          <div id="stat-bound" class="stat-value blue">0</div>
+      </header>
+
+      <!-- SECTION: OVERVIEW -->
+      <section id="section-overview" class="page-section">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Codes</div><div id="stat-total" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Active</div><div id="stat-active" class="stat-value green">0</div></div>
+          <div class="stat-card"><div class="stat-label">Online Now</div><div id="stat-online" class="stat-value blue">0</div></div>
+          <div class="stat-card"><div class="stat-label">Bound Devices</div><div id="stat-bound" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Banned IPs</div><div id="stat-bans" class="stat-value amber">0</div></div>
+          <div class="stat-card"><div class="stat-label">Blocked Attempts</div><div id="stat-blocked" class="stat-value red">0</div></div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Revoked</div>
-          <div id="stat-revoked" class="stat-value red">0</div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>7-Day Activity (Activations vs Blocked)</h3>
+            <span class="muted">Updated live from activation_logs</span>
+          </div>
+          <div id="activity-chart" class="mini-chart"></div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Blocked Attempts</div>
-          <div id="stat-blocked" class="stat-value amber">0</div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Recent Security Events</h3>
+            <button class="btn btn-secondary btn-sm" data-goto="logs" type="button">View All Logs</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time</th><th>Event</th><th>Code</th><th>IP</th><th>Action</th></tr></thead>
+              <tbody id="overview-logs-tbody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <!-- Generate Access Code -->
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Generate Access Code</h2>
-          <span class="muted">1 access code binds strictly to 1 device on first activation.</span>
+      <!-- SECTION: ACCESS CODES -->
+      <section id="section-codes" class="page-section hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Generate Access Code(s)</h3>
+            <span class="muted">1 code binds strictly to 1 device on first unlock.</span>
+          </div>
+          <form id="create-code-form" class="create-grid">
+            <div>
+              <label for="code-label">User / Label</label>
+              <input id="code-label" type="text" placeholder="e.g. Alex Laptop" required />
+            </div>
+            <div>
+              <label for="code-custom">Custom Code (optional)</label>
+              <input id="code-custom" type="text" placeholder="Auto RVX-XXXX-XXXX-XXXX" />
+            </div>
+            <div>
+              <label for="code-tag">Tag</label>
+              <select id="code-tag">
+                <option value="">None</option>
+                <option value="VIP">VIP</option>
+                <option value="Friend">Friend</option>
+                <option value="Trial">Trial</option>
+                <option value="Beta">Beta</option>
+              </select>
+            </div>
+            <div>
+              <label for="code-expiry">Expires In</label>
+              <select id="code-expiry">
+                <option value="never">Never</option>
+                <option value="1h">1 Hour</option>
+                <option value="6h">6 Hours</option>
+                <option value="12h">12 Hours</option>
+                <option value="1d">1 Day</option>
+                <option value="7d">7 Days</option>
+                <option value="30d">30 Days</option>
+                <option value="90d">90 Days</option>
+              </select>
+            </div>
+            <div>
+              <label for="code-batch">Quantity</label>
+              <select id="code-batch">
+                <option value="1">1 Code</option>
+                <option value="5">5 Codes</option>
+                <option value="10">10 Codes</option>
+                <option value="25">25 Codes</option>
+              </select>
+            </div>
+            <div class="checkbox-field">
+              <label class="checkbox-label">
+                <input id="code-lock-ip" type="checkbox" />
+                <span>IP Lock</span>
+              </label>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary full-width">+ Generate</button>
+            </div>
+          </form>
+
+          <div id="last-generated-banner" class="generated-banner hidden">
+            <span id="generated-summary">Created:</span>
+            <code id="last-generated-code"></code>
+            <button id="copy-generated-btn" class="btn btn-secondary btn-sm" type="button">Copy</button>
+            <button id="download-batch-btn" class="btn btn-secondary btn-sm hidden" type="button">Download .txt</button>
+          </div>
         </div>
-        <form id="create-code-form" class="create-grid">
-          <div class="field">
-            <label for="code-label">User / Device Label</label>
-            <input id="code-label" type="text" placeholder="e.g. Alex Laptop" required />
+
+        <div class="panel">
+          <div class="panel-header wrap">
+            <h3>Access Codes</h3>
+            <div class="toolbar">
+              <input id="search-input" type="search" placeholder="Search (press /)…" />
+              <select id="status-filter">
+                <option value="all">All Status</option>
+                <option value="online">Online Now</option>
+                <option value="bound">Bound</option>
+                <option value="unbound">Unbound</option>
+                <option value="revoked">Revoked</option>
+                <option value="expired">Expired</option>
+              </select>
+              <select id="tag-filter">
+                <option value="all">All Tags</option>
+                <option value="VIP">VIP</option>
+                <option value="Friend">Friend</option>
+                <option value="Trial">Trial</option>
+                <option value="Beta">Beta</option>
+              </select>
+            </div>
           </div>
-          <div class="field">
-            <label for="code-custom">Custom Code (optional)</label>
-            <input id="code-custom" type="text" placeholder="Auto-generate RVX-XXXX-XXXX-XXXX" />
+
+          <!-- Bulk Action Bar -->
+          <div id="bulk-bar" class="bulk-bar hidden">
+            <span><strong id="bulk-count">0</strong> selected</span>
+            <div class="row-actions">
+              <button id="bulk-revoke" class="btn btn-danger btn-sm" type="button">Revoke</button>
+              <button id="bulk-restore" class="btn btn-primary btn-sm" type="button">Restore</button>
+              <button id="bulk-reset" class="btn btn-secondary btn-sm" type="button">Reset Binding</button>
+              <button id="bulk-delete" class="btn btn-danger btn-sm" type="button">Delete</button>
+            </div>
           </div>
-          <div class="field">
-            <label for="code-expiry">Expires In</label>
-            <select id="code-expiry">
-              <option value="never">Never</option>
-              <option value="1d">24 Hours</option>
-              <option value="7d">7 Days</option>
-              <option value="30d">30 Days</option>
-              <option value="90d">90 Days</option>
-            </select>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:28px;"><input id="select-all-codes" type="checkbox" /></th>
+                  <th>Code / Tag</th>
+                  <th>Label / Expiry</th>
+                  <th>Status</th>
+                  <th>Device</th>
+                  <th>IP Address</th>
+                  <th>IP Lock</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="codes-tbody"></tbody>
+            </table>
           </div>
-          <div class="field checkbox-field">
+        </div>
+      </section>
+
+      <!-- SECTION: ONLINE NOW -->
+      <section id="section-online" class="page-section hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Devices Online Now</h3>
+            <span class="muted">Active within the last 2 minutes (60s heartbeat)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Label</th><th>Code</th><th>Device</th><th>IP Address</th><th>Last Seen</th><th>Actions</th></tr></thead>
+              <tbody id="online-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION: IP SECURITY (BAN / UNBAN / WHITELIST) -->
+      <section id="section-ips" class="page-section hidden">
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header"><h3>Ban an IP Address</h3></div>
+            <form id="ban-ip-form" class="stack-form">
+              <div>
+                <label for="ban-ip-input">IP Address</label>
+                <input id="ban-ip-input" type="text" placeholder="e.g. 203.0.113.42" required />
+              </div>
+              <div>
+                <label for="ban-reason-input">Reason (optional)</label>
+                <input id="ban-reason-input" type="text" placeholder="e.g. Code sharing / abuse" />
+              </div>
+              <div>
+                <label for="ban-duration-select">Duration</label>
+                <select id="ban-duration-select">
+                  <option value="perm">Permanent (until unbanned)</option>
+                  <option value="1h">1 Hour</option>
+                  <option value="24h">24 Hours</option>
+                  <option value="7d">7 Days</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-danger">Ban IP</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header"><h3>Protected / Whitelisted IPs</h3></div>
+            <form id="whitelist-ip-form" class="inline-form">
+              <input id="wl-ip-input" type="text" placeholder="Your admin IP…" required />
+              <input id="wl-label-input" type="text" placeholder="Label (e.g. Home)" />
+              <button type="submit" class="btn btn-primary btn-sm">Protect</button>
+            </form>
+            <div class="table-wrap" style="margin-top:12px;">
+              <table>
+                <thead><tr><th>IP</th><th>Label</th><th>Action</th></tr></thead>
+                <tbody id="whitelist-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Banned IPs (Click Unban Anytime)</h3>
+            <span class="muted">Includes manual &amp; automatic brute-force bans</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>IP Address</th><th>Type</th><th>Reason</th><th>Expires</th><th>Banned By</th><th>Action</th></tr></thead>
+              <tbody id="banned-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION: SECURITY LOGS -->
+      <section id="section-logs" class="page-section hidden">
+        <div class="panel">
+          <div class="panel-header wrap">
+            <h3>Activation &amp; Security Logs</h3>
+            <div class="toolbar">
+              <select id="log-event-filter">
+                <option value="all">All Events</option>
+                <option value="activated">activated</option>
+                <option value="verified">verified</option>
+                <option value="rejected_invalid">rejected_invalid</option>
+                <option value="rejected_device_mismatch">rejected_device_mismatch</option>
+                <option value="rejected_ip_mismatch">rejected_ip_mismatch</option>
+                <option value="rejected_ip_banned">rejected_ip_banned</option>
+                <option value="rejected_revoked">rejected_revoked</option>
+              </select>
+              <button id="export-logs-btn" class="btn btn-secondary btn-sm" type="button">Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time</th><th>Event</th><th>Code</th><th>Device</th><th>IP Address</th><th>Details</th><th>Action</th></tr></thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION: SETTINGS -->
+      <section id="section-settings" class="page-section hidden">
+        <div class="panel">
+          <div class="panel-header"><h3>Global App Controls</h3></div>
+          <form id="config-form" class="stack-form" style="max-width:600px;">
             <label class="checkbox-label">
-              <input id="code-lock-ip" type="checkbox" />
-              <span>Strict IP Lock</span>
+              <input id="cfg-maintenance" type="checkbox" />
+              <span><strong>Maintenance Mode</strong> (temporarily pauses access for all users)</span>
             </label>
+            <div>
+              <label for="cfg-maintenance-msg">Maintenance Message</label>
+              <input id="cfg-maintenance-msg" type="text" />
+            </div>
+            <div>
+              <label for="cfg-announcement">Announcement Message (returned to clients on verify)</label>
+              <input id="cfg-announcement" type="text" placeholder="e.g. RAVEX v2.1 update coming soon!" />
+            </div>
+            <label class="checkbox-label">
+              <input id="cfg-autoban" type="checkbox" />
+              <span><strong>Auto-Ban Brute Force</strong> (1h ban after repeated invalid codes)</span>
+            </label>
+            <div>
+              <label for="cfg-threshold">Auto-Ban Threshold (invalid attempts in 10 min)</label>
+              <input id="cfg-threshold" type="number" min="3" max="50" style="width:120px;" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:fit-content;">Save Global Settings</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><h3>Admin Panel Accent Theme</h3></div>
+          <div id="theme-picker" class="row-actions">
+            <button class="btn btn-sm" data-theme="emerald" style="background:#32cd32;color:#061006;" type="button">Emerald</button>
+            <button class="btn btn-sm" data-theme="blue" style="background:#3b82f6;color:#fff;" type="button">Blue</button>
+            <button class="btn btn-sm" data-theme="crimson" style="background:#ef4444;color:#fff;" type="button">Crimson</button>
+            <button class="btn btn-sm" data-theme="violet" style="background:#a855f7;color:#fff;" type="button">Violet</button>
+            <button class="btn btn-sm" data-theme="amber" style="background:#f59e0b;color:#061006;" type="button">Amber</button>
           </div>
-          <div class="field btn-field">
-            <button type="submit" class="btn btn-primary">+ Generate Code</button>
-          </div>
-        </form>
-        <div id="last-generated-banner" class="generated-banner hidden">
-          <span>New access code created:</span>
-          <code id="last-generated-code"></code>
-          <button id="copy-generated-btn" class="btn btn-secondary btn-sm" type="button">Copy</button>
-        </div>
-      </section>
-
-      <!-- Access Codes Table -->
-      <section class="panel">
-        <div class="panel-header wrap">
-          <h2>Authorized Access Codes &amp; Devices</h2>
-          <div class="toolbar">
-            <input id="search-input" type="search" placeholder="Search code, label, device, IP..." />
-            <select id="status-filter">
-              <option value="all">All Status</option>
-              <option value="bound">Bound</option>
-              <option value="unbound">Unbound</option>
-              <option value="revoked">Revoked</option>
-              <option value="expired">Expired</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Label</th>
-                <th>Status</th>
-                <th>Authorized Device</th>
-                <th>Bound / Last IP</th>
-                <th>IP Lock</th>
-                <th>Last Seen</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="codes-tbody">
-              <tr><td colspan="8" class="empty-cell">Loading access codes...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Live Verification Tester -->
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Test Device / IP Authorization</h2>
-          <span class="muted">Calls the live <code>verify_access_code</code> Supabase RPC exactly like the desktop app.</span>
-        </div>
-        <form id="test-rpc-form" class="test-grid">
-          <input id="test-code" type="text" placeholder="Access code (RVX-...)" required />
-          <input id="test-device-id" type="text" placeholder="Device ID (e.g. dev-001)" required value="test-device-001" />
-          <input id="test-device-name" type="text" placeholder="Device name" value="Admin-Browser-Test" />
-          <input id="test-ip" type="text" placeholder="Simulated IP (optional)" />
-          <button type="submit" class="btn btn-secondary">Verify RPC</button>
-        </form>
-        <pre id="test-rpc-output" class="rpc-output hidden"></pre>
-      </section>
-
-      <!-- Activation Logs -->
-      <section class="panel">
-        <div class="panel-header">
-          <h2>Recent Activation &amp; Security Logs</h2>
-          <span class="muted">Latest 50 events</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Event</th>
-                <th>Code</th>
-                <th>Device</th>
-                <th>IP Address</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody id="logs-tbody">
-              <tr><td colspan="6" class="empty-cell">Loading logs...</td></tr>
-            </tbody>
-          </table>
         </div>
       </section>
     </main>
