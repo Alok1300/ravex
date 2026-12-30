@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAVEX — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Auth Screen -->
+  <main id="auth-view" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-badge">RAVEX</div>
+      <h1>Admin Console</h1>
+      <p class="subtitle">Manage access codes, authorize devices, and enforce single-device / IP locks via Supabase.</p>
+
+      <form id="auth-form">
+        <label for="auth-email">Admin Email</label>
+        <input id="auth-email" type="email" required placeholder="admin@example.com" autocomplete="email" />
+
+        <label for="auth-password">Password</label>
+        <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" autocomplete="current-password" />
+
+        <p id="auth-error" class="error-text"></p>
+        <button id="auth-submit" type="submit" class="btn btn-primary full-width">Sign In</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Unauthorized Screen (logged in, not in admin_users) -->
+  <main id="unauthorized-view" class="auth-wrapper hidden">
+    <div class="auth-card">
+      <div class="brand-badge warn">ACCESS PENDING</div>
+      <h1>Not Authorized Yet</h1>
+      <p class="subtitle">You are signed in as <strong id="unauth-email"></strong>, but this account is not yet in <code>public.admin_users</code>.</p>
+      <div class="setup-hint">
+        Run this SQL in your Supabase project to authorize this account:
+        <code id="unauth-sql"></code>
+      </div>
+      <div class="row-actions" style="margin-top: 16px;">
+        <button id="retry-admin-check" class="btn btn-primary" type="button">Re-check Access</button>
+        <button id="unauth-logout" class="btn btn-secondary" type="button">Sign Out</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Main Dashboard -->
+  <div id="dashboard-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="topbar-title">RAVEX</div>
+          <div class="topbar-sub">ADMIN CONSOLE · rscpmfypbwcjvzxylivi</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="admin-email-badge" class="pill"></span>
+        <button id="refresh-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+        <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KPI Cards -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Codes</div>
+          <div id="stat-total" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active</div>
+          <div id="stat-active" class="stat-value green">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Bound Devices</div>
+          <div id="stat-bound" class="stat-value blue">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Revoked</div>
+          <div id="stat-revoked" class="stat-value red">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Blocked Attempts</div>
+          <div id="stat-blocked" class="stat-value amber">0</div>
+        </div>
+      </section>
+
+      <!-- Generate Access Code -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Generate Access Code</h2>
+          <span class="muted">1 access code binds strictly to 1 device on first activation.</span>
+        </div>
+        <form id="create-code-form" class="create-grid">
+          <div class="field">
+            <label for="code-label">User / Device Label</label>
+            <input id="code-label" type="text" placeholder="e.g. Alex Laptop" required />
+          </div>
+          <div class="field">
+            <label for="code-custom">Custom Code (optional)</label>
+            <input id="code-custom" type="text" placeholder="Auto-generate RVX-XXXX-XXXX-XXXX" />
+          </div>
+          <div class="field">
+            <label for="code-expiry">Expires In</label>
+            <select id="code-expiry">
+              <option value="never">Never</option>
+              <option value="1d">24 Hours</option>
+              <option value="7d">7 Days</option>
+              <option value="30d">30 Days</option>
+              <option value="90d">90 Days</option>
+            </select>
+          </div>
+          <div class="field checkbox-field">
+            <label class="checkbox-label">
+              <input id="code-lock-ip" type="checkbox" />
+              <span>Strict IP Lock</span>
+            </label>
+          </div>
+          <div class="field btn-field">
+            <button type="submit" class="btn btn-primary">+ Generate Code</button>
+          </div>
+        </form>
+        <div id="last-generated-banner" class="generated-banner hidden">
+          <span>New access code created:</span>
+          <code id="last-generated-code"></code>
+          <button id="copy-generated-btn" class="btn btn-secondary btn-sm" type="button">Copy</button>
+        </div>
+      </section>
+
+      <!-- Access Codes Table -->
+      <section class="panel">
+        <div class="panel-header wrap">
+          <h2>Authorized Access Codes &amp; Devices</h2>
+          <div class="toolbar">
+            <input id="search-input" type="search" placeholder="Search code, label, device, IP..." />
+            <select id="status-filter">
+              <option value="all">All Status</option>
+              <option value="bound">Bound</option>
+              <option value="unbound">Unbound</option>
+              <option value="revoked">Revoked</option>
+              <option value="expired">Expired</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Label</th>
+                <th>Status</th>
+                <th>Authorized Device</th>
+                <th>Bound / Last IP</th>
+                <th>IP Lock</th>
+                <th>Last Seen</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="codes-tbody">
+              <tr><td colspan="8" class="empty-cell">Loading access codes...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Live Verification Tester -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Test Device / IP Authorization</h2>
+          <span class="muted">Calls the live <code>verify_access_code</code> Supabase RPC exactly like the desktop app.</span>
+        </div>
+        <form id="test-rpc-form" class="test-grid">
+          <input id="test-code" type="text" placeholder="Access code (RVX-...)" required />
+          <input id="test-device-id" type="text" placeholder="Device ID (e.g. dev-001)" required value="test-device-001" />
+          <input id="test-device-name" type="text" placeholder="Device name" value="Admin-Browser-Test" />
+          <input id="test-ip" type="text" placeholder="Simulated IP (optional)" />
+          <button type="submit" class="btn btn-secondary">Verify RPC</button>
+        </form>
+        <pre id="test-rpc-output" class="rpc-output hidden"></pre>
+      </section>
+
+      <!-- Activation Logs -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Recent Activation &amp; Security Logs</h2>
+          <span class="muted">Latest 50 events</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Code</th>
+                <th>Device</th>
+                <th>IP Address</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody">
+              <tr><td colspan="6" class="empty-cell">Loading logs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

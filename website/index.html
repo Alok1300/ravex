@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAVEX — Stealth AI Overlay Browser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-text">RAVEX</span>
+      </div>
+      <div class="nav-actions">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#shortcuts" class="nav-link">Shortcuts</a>
+        <a href="/admin/" class="btn btn-ghost">Admin Panel</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="pill">WINDOWS 10 / 11 · STANDALONE v1.0.0</div>
+      <h1>The Invisible <span class="accent">AI Overlay</span> Workspace</h1>
+      <p class="hero-sub">
+        Always-on-top Chromium browser with screen-capture exclusion, complete instant hide,
+        built-in ChatGPT, Claude &amp; Gemini, screenshot-to-AI injection, and customizable auto-type.
+      </p>
+
+      <div class="cta-row">
+        <a href="https://github.com/Alok1300/ravex/releases/latest/download/RAVEX.exe" class="btn btn-primary btn-lg">
+          ↓ Download RAVEX.exe (v1.0.0)
+        </a>
+        <a href="https://github.com/Alok1300/ravex/releases" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">
+          View Releases
+        </a>
+      </div>
+      <p class="meta-note">Single-file executable (~180 MB) · No installer or .NET setup required · Protected by access code</p>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section">
+      <h2>Built for Speed &amp; Control</h2>
+      <div class="grid">
+        <div class="card">
+          <div class="card-icon">👻</div>
+          <h3>Complete Vanish &amp; Capture Exclusion</h3>
+          <p>Excluded from screen recordings and screenshots via Windows Display Affinity. Hide it 100% with one hotkey — zero box left behind.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">🤖</div>
+          <h3>ChatGPT, Claude &amp; Gemini</h3>
+          <p>One-click AI switcher pills right in the toolbar. Opens or switches straight to your active tab with zero duplicates.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">📸</div>
+          <h3>Screenshot → AI in One Click</h3>
+          <p>Capture the active monitor and click GPT, Claude, or Gem to copy and inject the image straight into the composer.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">⌨️</div>
+          <h3>Unicode Auto-Type</h3>
+          <p>Place your cursor anywhere and press your hotkey to auto-type copied clipboard text via native Win32 SendInput.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">🎛️</div>
+          <h3>Customizable Shortcuts &amp; Size</h3>
+          <p>Click any shortcut inside the app to rebind it instantly. Drag any edge or corner to resize freely with DPI-aware rendering.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">🔐</div>
+          <h3>Single-Device Authorization</h3>
+          <p>Each admin-issued access code binds to one hardware Device ID (with optional IP lock) and live revocation via Supabase.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shortcuts -->
+    <section id="shortcuts" class="section">
+      <h2>Default Shortcuts</h2>
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr><th>Action</th><th>Default Shortcut</th><th>Scope</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Hide / Show RAVEX completely</td><td><code>Shift + Alt + C</code></td><td>Global</td></tr>
+            <tr><td>Capture active monitor screenshot</td><td><code>Shift + Alt + Z</code></td><td>Global</td></tr>
+            <tr><td>Auto-type copied clipboard text</td><td><code>Shift + Alt + V</code></td><td>Global</td></tr>
+            <tr><td>Move overlay Up / Left / Down / Right</td><td><code>Shift + Alt + W / A / S / D</code></td><td>Global</td></tr>
+            <tr><td>New Tab / Close / Address / Reload</td><td><code>Ctrl + T / W / L / R</code></td><td>In-App</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Quick Start -->
+    <section class="section">
+      <h2>Quick Start</h2>
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">01</span>
+          <div>
+            <h3>Download RAVEX.exe</h3>
+            <p>Click the download button above. It is a standalone single-file build — no extra DLLs needed.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-num">02</span>
+          <div>
+            <h3>Enter Your Access Code</h3>
+            <p>Get an authorized <code>RVX-XXXX-XXXX-XXXX</code> code from the admin and click <strong>Verify &amp; Unlock</strong>.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-num">03</span>
+          <div>
+            <h3>Customize &amp; Go</h3>
+            <p>Use the built-in <strong>Shortcuts</strong> menu to rebind any hotkey, adjust opacity in Settings, and drag any edge to resize.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 RAVEX · Built for Windows 10/11</span>
+    <a href="/admin/">Admin Console →</a>
+  </footer>
+</body>
+</html>

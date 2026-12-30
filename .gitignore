@@ -1,0 +1,17 @@
+# .NET build & publish outputs (RAVEX.exe is hosted via GitHub Releases)
+**/bin/
+**/obj/
+publish/
+*.exe
+*.dll
+*.pdb
+*.user
+*.suo
+.vs/
+.vscode/
+
+# Node / Vercel
+node_modules/
+.vercel/
+.env
+.env.*
