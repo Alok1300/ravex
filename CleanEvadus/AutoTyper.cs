@@ -52,45 +52,55 @@ internal static class AutoTyper
     private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
     private static int _isTyping;
+    private static CancellationTokenSource? _cts;
 
-    public static void TypeTextAsync(string text, int initialDelayMs = 180, int perCharDelayMs = 10)
+    public static bool IsTyping => Volatile.Read(ref _isTyping) == 1;
+
+    public static void Abort()
+    {
+        try { _cts?.Cancel(); } catch { }
+    }
+
+    public static void TypeTextAsync(string text, string speedMode = "Normal", Action<bool>? onStatus = null)
     {
         if (string.IsNullOrEmpty(text)) return;
         if (Interlocked.CompareExchange(ref _isTyping, 1, 0) != 0) return;
 
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        onStatus?.Invoke(true);
+
         _ = Task.Run(async () =>
         {
+            var rng = new Random();
             try
             {
-                // Give user's hotkey modifiers a moment to release
-                await Task.Delay(initialDelayMs);
-
+                await Task.Delay(180, token);
                 int size = Marshal.SizeOf<INPUT>();
+
                 for (int i = 0; i < text.Length; i++)
                 {
-                    char c = text[i];
-                    if (c == '\r')
-                    {
-                        continue; // Skip CR; LF emits Enter
-                    }
-                    if (c == '\n')
-                    {
-                        SendVirtualKey(VK_RETURN, size);
-                    }
-                    else if (c == '\t')
-                    {
-                        SendVirtualKey(VK_TAB, size);
-                    }
-                    else
-                    {
-                        SendUnicodeChar(c, size);
-                    }
+                    if (token.IsCancellationRequested) break;
 
-                    if (perCharDelayMs > 0)
+                    char c = text[i];
+                    if (c == '\r') continue;
+                    if (c == '\n') SendVirtualKey(VK_RETURN, size);
+                    else if (c == '\t') SendVirtualKey(VK_TAB, size);
+                    else SendUnicodeChar(c, size);
+
+                    int delay = speedMode switch
                     {
-                        await Task.Delay(perCharDelayMs);
-                    }
+                        "Fast" => 3,
+                        "Human" => c is ' ' or '.' or ',' or '\n' ? rng.Next(45, 95) : rng.Next(18, 48),
+                        _ => 12 // Normal
+                    };
+
+                    if (delay > 0) await Task.Delay(delay, token);
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // Aborted cleanly via Esc
             }
             catch
             {
@@ -98,7 +108,10 @@ internal static class AutoTyper
             }
             finally
             {
+                _cts?.Dispose();
+                _cts = null;
                 Interlocked.Exchange(ref _isTyping, 0);
+                onStatus?.Invoke(false);
             }
         });
     }
